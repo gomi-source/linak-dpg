@@ -363,6 +363,17 @@ bit 1 is set on every report. So `referenceoutput.Parse` returns a
 speed now without the flag bits. One blocked run is the evidence, which
 is why all four bits are passed on rather than only the one seen.
 
+Bit 0 has been seen once since, and not during a move. A desk standing
+at 5040 had been sent hourly Control wake-ups for days, unanswered; one
+was answered 0.2 s later with `B0 13 01 00` — the same height, speed 0,
+bit 0 set — and from then on the desk ignored every height until it was
+reset from its panel. `FlagNeedsReset` and `Reading.NeedsReset` name it,
+`referenceoutput.DescribeFlags` words any combination for a log line, and
+a move that fails to start on a desk whose last report carried it says
+the desk needs a reset rather than listing the usual suspects. A wake-up
+answered with a report is otherwise rare: the only other time was a
+desk whose height had settled by a tenth of a millimetre since its move.
+
 **The error characteristic (`99FA0003`) sends `01 00 <code>`**, or an
 empty frame. `controlerror.Code` returns the third byte; the first two
 have been `01 00` every time. Seen on a DPG1M:

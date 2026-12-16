@@ -37,11 +37,16 @@ type Desk struct {
 	haveTarget   bool
 	lastTargetAt time.Time
 
-	// lastPosition is the most recent height the desk reported. It goes
-	// stale the moment a move ends, because a stationary desk reports
-	// nothing - it is for diagnostics, not for decisions.
+	// lastPosition is the most recent height the desk reported, and
+	// lastFlags the flags that came with it. The height goes stale the
+	// moment a move ends, because a stationary desk all but never reports
+	// - it is for diagnostics, not for decisions. The flags are the
+	// exception that makes keeping them worthwhile: a desk that has lost
+	// its position has said so in a report while standing still, and a
+	// move that then fails to start can say why.
 	lastPosition int
 	havePosition bool
+	lastFlags    uint8
 
 	// trackPosition registers the position recorder once. It is never
 	// removed - the notify registry cannot drop a dispatcher anyway - so
@@ -148,7 +153,12 @@ func (d *Desk) DeskPanelSubscription() deskpanel.Subscribable {
 //
 // Move depends on this stream, so a caller that replaces it with
 // SetPositions must keep it fed.
+//
+// Asking for it also starts the Desk following the reports itself, as the
+// first Move otherwise would, so that a report that comes before any move -
+// a desk saying it needs a reset, say - is there when one is tried.
 func (d *Desk) Positions() referenceoutput.Subscribable {
+	d.ensurePositionTracking()
 	return d.roSub
 }
 

@@ -14,10 +14,24 @@
 // are treated as flags and kept out of the speed. That rests on one blocked
 // run, so the raw bits are passed on in full rather than only the one that
 // has been seen, and Speed is what is left once all four are removed.
+//
+// Bit 0 has been seen once since, on a desk standing still: a Control
+// wake-up got the answer B0 13 01 00 - the height it had stood at for days,
+// speed 0, bit 0 set - and from then on the desk ignored every height
+// written to it, until it was reset from its panel. So bit 0 is read as the
+// controller having lost its position.
+//
+// "Not at all while it stands still" has one exception, which that is an
+// example of: a wake-up sent to an idle desk is now and then answered with
+// a report, about 0.2s later. It has only been seen when something had
+// changed since the last report - the height settling by a tenth of a
+// millimetre after a move, or that flag.
 package referenceoutput
 
 import (
 	"encoding/binary"
+	"fmt"
+	"strings"
 
 	"github.com/gomi-source/linak-dpg"
 	"github.com/gomi-source/linak-dpg/subscription"
@@ -27,6 +41,12 @@ import (
 // into something until it has finished backing away from it. Observed on a
 // DPG1M; see the package doc.
 const FlagCollisionRecovery uint8 = 0x2
+
+// FlagNeedsReset was set in the report a standing DPG1M gave in answer to
+// a wake-up, after which it moved for nothing but its own panel - down
+// only, and slowly - until it was reset (lowest position, hold down). Seen
+// once; see the package doc.
+const FlagNeedsReset uint8 = 0x1
 
 // flagBits are the bits of the speed word that carry flags, not speed.
 const flagBits = 0x000F
@@ -48,6 +68,26 @@ type Reading struct {
 // hit something and is stopping or backing away, and is not following the
 // heights written to it.
 func (r Reading) Recovering() bool { return r.Flags&FlagCollisionRecovery != 0 }
+
+// NeedsReset reports whether the controller says it has lost its position
+// and needs resetting from its panel before it will move to a height.
+func (r Reading) NeedsReset() bool { return r.Flags&FlagNeedsReset != 0 }
+
+// DescribeFlags names the flags set in a report, for a log line. It returns
+// "" when none are.
+func DescribeFlags(flags uint8) string {
+	var parts []string
+	if flags&FlagNeedsReset != 0 {
+		parts = append(parts, "needs reset: the controller has lost its position and will not move to a height until reset from its panel")
+	}
+	if flags&FlagCollisionRecovery != 0 {
+		parts = append(parts, "collision recovery: the desk ran into something and is backing away")
+	}
+	if rest := flags &^ (FlagNeedsReset | FlagCollisionRecovery); rest != 0 {
+		parts = append(parts, fmt.Sprintf("flags 0x%X, not seen before", rest))
+	}
+	return strings.Join(parts, "; ")
+}
 
 // Parse reads one report. It returns false for a frame too short to be
 // one.

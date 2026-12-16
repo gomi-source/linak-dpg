@@ -391,7 +391,7 @@ func TestLastKnownPositionRecognisesANoOp(t *testing.T) {
 		t.Error("reported a position before the desk ever did")
 	}
 
-	d.notePosition(4586)
+	d.notePosition(4586, 0)
 	at, ok := d.lastKnownPosition()
 	if !ok || at != 4586 {
 		t.Fatalf("last known position = %d/%v, want 4586", at, ok)

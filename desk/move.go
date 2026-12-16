@@ -394,6 +394,14 @@ func (d *Desk) runMove(c heightWriter, readings *slot[reading], errs <-chan []by
 		if ok {
 			args = append(args, "at_tenths_mm", at, "distance_tenths_mm", abs(mmx10-at))
 		}
+		// A desk that last reported needing a reset has already said why
+		// it will not move, so say that rather than list the usual
+		// suspects.
+		if d.lastKnownFlags()&referenceoutput.FlagNeedsReset != 0 {
+			args = append(args, "hint", "the desk's last report said it needs a reset: run it to its lowest position with the panel and hold down until it finishes resetting")
+			log.Warn("desk did not start moving; it needs a reset", args...)
+			return
+		}
 		args = append(args, "hint", "a short distance means the target is inside the desk's dead band and it will not move; otherwise the desk is blocked, is not paired with this Mac (it drops heights over an unpaired link, without saying so), or is ignoring writes because TakeOwnership has not succeeded")
 		log.Warn("desk did not start moving", args...)
 	}
@@ -763,11 +771,19 @@ func (d *Desk) lastKnownPosition() (int, bool) {
 	return d.lastPosition, d.havePosition
 }
 
-// notePosition records a reported height for lastKnownPosition.
-func (d *Desk) notePosition(extension int) {
+// notePosition records a report for lastKnownPosition and
+// lastKnownFlags.
+func (d *Desk) notePosition(extension int, flags uint8) {
 	d.targetMu.Lock()
 	defer d.targetMu.Unlock()
-	d.lastPosition, d.havePosition = extension, true
+	d.lastPosition, d.havePosition, d.lastFlags = extension, true, flags
+}
+
+// lastKnownFlags are the flags of the desk's most recent report.
+func (d *Desk) lastKnownFlags() uint8 {
+	d.targetMu.Lock()
+	defer d.targetMu.Unlock()
+	return d.lastFlags
 }
 
 // ensurePositionTracking starts following the desk's height, once. The
@@ -780,8 +796,8 @@ func (d *Desk) ensurePositionTracking() {
 		return
 	}
 	d.trackPosition.Do(func() {
-		d.roSub.AddReferenceOutputCallback(func(extension, _ int) {
-			d.notePosition(extension)
+		d.roSub.AddReadingCallback(func(r referenceoutput.Reading) {
+			d.notePosition(r.Extension, r.Flags)
 		})
 	})
 }
