@@ -374,6 +374,24 @@ the desk needs a reset rather than listing the usual suspects. A wake-up
 answered with a report is otherwise rare: the only other time was a
 desk whose height had settled by a tenth of a millimetre since its move.
 
+A reset from the panel shows in the reports too, and is the only place
+heights go below zero, which is why `Extension` is signed. Holding down
+on a desk standing at 5040 that needed a reset, a DPG1M:
+
+1. drove down at half speed (3104), reporting heights counted from where
+   it started — −3 at first, −5079 at the end stop — with bit 0 set on
+   every report;
+2. at the end stop, put itself at −27 on a new scale, rose the 2.7 mm to
+   0 and cleared bit 0 (`00 00 00 00`);
+3. dipped 3.7 mm once more and came back to 0, bit 0 set and cleared
+   again;
+4. and then moved up at full speed for the panel like any other desk.
+
+The fall from 5040 measured 507.9 mm, so the height the controller had
+before it flagged itself was right to within about a millimetre: the
+position was not lost in any physical sense, only declared untrusted. No
+frame came on the error characteristic at any point of the reset.
+
 **The error characteristic (`99FA0003`) sends `01 00 <code>`**, or an
 empty frame. `controlerror.Code` returns the third byte; the first two
 have been `01 00` every time. Seen on a DPG1M:

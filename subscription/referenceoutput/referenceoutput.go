@@ -3,7 +3,12 @@
 // moves and not at all while it stands still.
 //
 // A report is four bytes: the extension, then a speed word, both
-// little-endian.
+// little-endian and both signed. The extension is signed because a desk
+// resetting itself counts from wherever the reset began, so on its way
+// down to the end stop it reports heights below zero: FD FF for -3, down
+// to 29 EC for -5079. Read unsigned they came out as 65533 and 60457.
+// Every real height is far below 32767 tenths of a millimetre, so reading
+// it signed changes nothing else.
 //
 // The speed word is not only a speed. In every ordinary move seen so far
 // its bottom four bits are zero - speeds come in steps of 16, full speed
@@ -54,7 +59,8 @@ const flagBits = 0x000F
 // Reading is one position report.
 type Reading struct {
 	// Extension is the height in tenths of a millimetre above the desk's
-	// own base.
+	// own base - except while NeedsReset is set, when it counts from
+	// wherever the reset began and goes below zero.
 	Extension int
 
 	// Speed is signed - negative going down - with the flag bits removed.
@@ -97,7 +103,7 @@ func Parse(data []byte) (Reading, bool) {
 	}
 	raw := binary.LittleEndian.Uint16(data[2:])
 	return Reading{
-		Extension: int(binary.LittleEndian.Uint16(data)),
+		Extension: int(int16(binary.LittleEndian.Uint16(data))),
 		// Signed: read unsigned, a desk descending at full speed reported
 		// 59312 where it means -6224. The flags are cleared before the
 		// conversion, so a flagged report going down keeps its sign.

@@ -21,6 +21,11 @@ func TestParse(t *testing.T) {
 		// The answer to a wake-up from a standing desk that had lost its
 		// position.
 		{"needs reset", []byte{0xB0, 0x13, 0x01, 0x00}, Reading{Extension: 5040, Flags: FlagNeedsReset}},
+		// A reset run: counted from where it began, so below zero on the
+		// way down, then a new zero at the end stop and the flag gone.
+		{"reset run, setting off", []byte{0xFD, 0xFF, 0xA1, 0xFC}, Reading{Extension: -3, Speed: -864, Flags: FlagNeedsReset}},
+		{"reset run, at the end stop", []byte{0x29, 0xEC, 0x01, 0x00}, Reading{Extension: -5079, Flags: FlagNeedsReset}},
+		{"reset done", []byte{0x00, 0x00, 0x00, 0x00}, Reading{}},
 		// Not seen, but it is what the bits would mean: a flagged report
 		// going down must stay negative.
 		{"flagged going down", []byte{0x59, 0x05, 0xB2, 0xE7}, Reading{Extension: 1369, Speed: -6224, Flags: FlagCollisionRecovery}},
